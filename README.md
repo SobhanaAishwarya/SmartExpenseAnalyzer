@@ -13,7 +13,7 @@ A responsive travel and everyday expense manager. This update preserves the orig
 
 ## Stack and project layout
 
-Java 25, Spring Boot 3.5, Spring MVC, Spring Data JPA, BCrypt, Maven, H2 by default, optional MySQL, HTML/CSS/JavaScript, Chart.js, Docker and Jenkins. The layout follows the layered structure in the reference screenshot, with finance domain names and focused files.
+Java 21+ (Docker image on Java 25), Spring Boot 3.5, Spring MVC, Spring Data JPA, BCrypt, Maven, H2 by default, optional MySQL, HTML/CSS/JavaScript, Chart.js, Docker and Jenkins. The layout follows the layered structure in the reference screenshot, with finance domain names and focused files.
 
 ```text
 .vscode/settings.json
@@ -48,7 +48,7 @@ Jenkins checks out the repository, runs Maven clean/compile/test/package, publis
 
 ## Run locally
 
-Requirements: Java 25, Maven 3.9+. H2 stores data in `./data/expenses`; no database setup is required.
+Requirements: Java 21 or newer (the code targets Java 21; the Docker image runs it on Java 25), Maven 3.9+. H2 stores data in `./data/expenses`; no database setup is required.
 
 ```powershell
 mvn clean test package
@@ -126,7 +126,7 @@ Changing `secret.env` and re-applying creates a new Secret name and rolls the po
 
 ## Jenkins
 
-The pipeline keeps checkout and Maven compile/test/package, publishes Surefire results and archives the JAR. It attempts an image build when a Docker daemon is available. `bat` steps preserve the original Windows Jenkins agent assumption. Configure Java 25, Maven and Docker on the agent as needed. Jenkins was not available to run this pipeline here.
+The pipeline keeps checkout and Maven compile/test/package, publishes Surefire results and archives the JAR. It attempts an image build when a Docker daemon is available. `bat` steps preserve the original Windows Jenkins agent assumption. Configure Java 21 or newer, Maven and Docker on the agent as needed. Jenkins was not available to run this pipeline here.
 
 ## Tests and verification
 
