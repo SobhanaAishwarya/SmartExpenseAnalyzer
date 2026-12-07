@@ -13,7 +13,7 @@ A responsive travel and everyday expense manager. This update preserves the orig
 
 ## Stack and project layout
 
-Java 21, Spring Boot 3.3, Spring MVC, Spring Data JPA, BCrypt, Maven, H2 by default, optional MySQL, HTML/CSS/JavaScript, Chart.js, Docker and Jenkins. The layout follows the layered structure in the reference screenshot, with finance domain names and focused files.
+Java 25, Spring Boot 3.5, Spring MVC, Spring Data JPA, BCrypt, Maven, H2 by default, optional MySQL, HTML/CSS/JavaScript, Chart.js, Docker and Jenkins. The layout follows the layered structure in the reference screenshot, with finance domain names and focused files.
 
 ```text
 .vscode/settings.json
@@ -48,7 +48,7 @@ Jenkins checks out the repository, runs Maven clean/compile/test/package, publis
 
 ## Run locally
 
-Requirements: Java 21, Maven 3.9+. H2 stores data in `./data/expenses`; no database setup is required.
+Requirements: Java 25, Maven 3.9+. H2 stores data in `./data/expenses`; no database setup is required.
 
 ```powershell
 mvn clean test package
@@ -71,13 +71,62 @@ Set `SPRING_PROFILES_ACTIVE=mysql`, `DB_URL`, `DB_USER` and `DB_PASSWORD`. Examp
 
 ## Docker Compose
 
-Copy `.env.example` to `.env`, change every sample secret, then run `docker compose up --build`. The app appears at port 8080; MySQL records persist in `mysql_data`. Keep `.env` private; it is excluded from the Docker build context.
+Copy `.env.example` to `.env`, change every sample secret, then run `docker compose up --build`. The app appears at http://localhost:8082; MySQL records persist in `mysql_data`. Keep `.env` private; it is excluded from the Docker build context.
 
 For an internet-facing HTTPS deployment, set `COOKIE_SECURE=true` after TLS is active at the reverse proxy. The H2 console is disabled under the MySQL profile. The provided session-based demo is suitable for a learning deployment; add CSRF protection and production-grade secrets/network controls before exposing it to untrusted public traffic.
 
+## Kubernetes
+
+Manifests live in `k8s/` and are applied with Kustomize (built into `kubectl`):
+
+| File | Contents |
+|---|---|
+| `namespace.yaml` | `smart-expense` namespace |
+| `mysql.yaml` | MySQL 8.4 StatefulSet with a 2Gi PersistentVolumeClaim and a headless `mysql` Service |
+| `app.yaml` | ConfigMap (profile and JDBC URL), app Deployment with **2 replicas** (zero-downtime rolling updates), probes, a wait-for-MySQL init container, a LoadBalancer Service on port 8081, a HorizontalPodAutoscaler (min 2, max 4 pods at 70% CPU), and a PodDisruptionBudget (min 1 available) |
+| `kustomization.yaml` | Builds the `smart-expense-secrets` Secret from `k8s/secret.env` (git-ignored) |
+
+Local run on Docker Desktop:
+
+1. Docker Desktop → Settings → Kubernetes → **Enable Kubernetes** → Apply. Wait until it reports Kubernetes running, then check with `kubectl config use-context docker-desktop` and `kubectl get nodes`.
+2. Build the image (Docker Desktop's cluster uses local images, so no registry is needed):
+   ```powershell
+   docker build -t smart-expense-analyzer:1.0.0 .
+   ```
+3. Create the secrets file and change every value:
+   ```powershell
+   Copy-Item k8s/secret.env.example k8s/secret.env
+   ```
+4. Deploy, then wait for the pods:
+   ```powershell
+   kubectl apply -k k8s
+   kubectl -n smart-expense get pods -w
+   ```
+5. Open http://localhost:8081. The Kubernetes Service uses port 8081 so it does not clash with a local Jenkins (8080) or `docker compose` (8082).
+
+Useful commands:
+
+```powershell
+kubectl -n smart-expense logs deploy/smart-expense-app -f   # app logs
+kubectl -n smart-expense rollout restart deploy/smart-expense-app   # pick up a rebuilt image
+kubectl delete -k k8s                                         # remove everything except the MySQL volume
+kubectl -n smart-expense delete pvc mysql-data-mysql-0        # also delete the database data
+```
+
+The app always runs at least 2 pods. Logins are stored in MySQL through Spring Session JDBC (tables `SPRING_SESSION` and `SPRING_SESSION_ATTRIBUTES`, created by `session-schema.sql`), so a user stays signed in whichever pod handles the request. Check the pods with `kubectl -n smart-expense get pods,hpa`.
+
+The HPA never goes below 2 pods. To scale up on CPU load it needs metrics-server, which Docker Desktop does not include:
+
+```powershell
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl -n kube-system patch deploy metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+```
+
+Changing `secret.env` and re-applying creates a new Secret name and rolls the pods automatically. The MySQL user and passwords are set only when the volume is first created, so to change them later, delete the PVC or change them inside MySQL.
+
 ## Jenkins
 
-The pipeline keeps checkout and Maven compile/test/package, publishes Surefire results and archives the JAR. It attempts an image build when a Docker daemon is available. `bat` steps preserve the original Windows Jenkins agent assumption. Configure Java 21, Maven and Docker on the agent as needed. Jenkins was not available to run this pipeline here.
+The pipeline keeps checkout and Maven compile/test/package, publishes Surefire results and archives the JAR. It attempts an image build when a Docker daemon is available. `bat` steps preserve the original Windows Jenkins agent assumption. Configure Java 25, Maven and Docker on the agent as needed. Jenkins was not available to run this pipeline here.
 
 ## Tests and verification
 

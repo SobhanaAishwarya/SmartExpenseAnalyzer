@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smart-expense-config
+data:
+  SPRING_PROFILES_ACTIVE: mysql
+  DB_URL: jdbc:mysql://mysql:3306/smartexpense?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smart-expense-app
+  labels: { app: smart-expense-app }
+spec:
+  # Minimum 2 replicas. Sessions are stored in MySQL (Spring Session JDBC), so a user stays
+  # logged in whichever pod serves the request. The HPA below keeps the count at 2 or more.
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0       # never drop below 2 ready pods during an update
+      maxSurge: 1
+  selector:
+    matchLabels: { app: smart-expense-app }
+  template:
+    metadata:
+      labels: { app: smart-expense-app }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      initContainers:
+        # Waits for MySQL so the app doesn't crash-loop on first start. Reuses the mysql image (already pulled).
+        - name: wait-for-mysql
+          image: mysql:8.4
+          command: ["sh", "-c", "until mysqladmin ping -h mysql --silent; do echo waiting for mysql; sleep 3; done"]
+          securityContext:
+            runAsUser: 999
+      containers:
+        - name: app
+          image: smart-expense-analyzer:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef: { name: smart-expense-config }
+          env:
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: smart-expense-secrets, key: DB_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: smart-expense-secrets, key: DB_PASSWORD } }
+            - name: ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: smart-expense-secrets, key: ADMIN_EMAIL, optional: true } }
+            - name: ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: smart-expense-secrets, key: ADMIN_PASSWORD, optional: true } }
+          securityContext:
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+          startupProbe:
+            httpGet: { path: /login.html, port: http }
+            periodSeconds: 5
+            failureThreshold: 36     # allow up to 3 minutes for Spring Boot to start
+          readinessProbe:
+            httpGet: { path: /login.html, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /login.html, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 250m, memory: 384Mi }
+            limits: { memory: 768Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smart-expense-app
+  labels: { app: smart-expense-app }
+spec:
+  type: LoadBalancer          # Docker Desktop publishes LoadBalancer services on localhost
+  selector: { app: smart-expense-app }
+  ports:
+    - name: http
+      port: 8081              # 8080 on the host is taken by the local Jenkins service
+      targetPort: http
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: smart-expense-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: smart-expense-app
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: smart-expense-app
+spec:
+  minAvailable: 1             # keep at least one pod up during node drains / maintenance
+  selector:
+    matchLabels: { app: smart-expense-app }

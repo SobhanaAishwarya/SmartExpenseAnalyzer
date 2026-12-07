@@ -4,3 +4,4 @@ data/*
 .env
 *.mv.db
 *.trace.db
+k8s/secret.env
