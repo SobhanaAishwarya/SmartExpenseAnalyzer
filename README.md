@@ -169,4 +169,4 @@ Possible next steps: CSRF protection, password reset and email verification, pag
 
 ---
 
-© 2026 Kantapalli Sobhana Aishwarya. All rights reserved. Shared for portfolio viewing only; copying, reuse or redistribution without written permission is not allowed. See [LICENSE](LICENSE).
+© 2026 Kantapalli Sobhana Aishwarya. All rights reserved. You're welcome to study this code and reuse small parts with credit; copying the whole project or submitting it as your own work is not permitted. See [LICENSE](LICENSE).
