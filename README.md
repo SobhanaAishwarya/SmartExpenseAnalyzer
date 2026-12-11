@@ -141,6 +141,28 @@ The pipeline keeps checkout and Maven compile/test/package, publishes Surefire r
 - `config`: BCrypt bean, interceptor registration and environment-configured admin bootstrap. `util/MoneyUtils` centralizes INR calculations.
 - `static`: login/register, overview, charts, ledger search/filter, trip UI and admin console.
 
-## Screenshots and future work
+## Screenshots
 
-No screenshots are bundled; capture them after running and signing in. Possible next steps: CSRF protection, password reset and email verification, pagination/export, database migrations, audit trail and broader integration tests.
+| Sign in | Create account |
+|---|---|
+| ![Sign in](docs/screenshots/01-login.png) | ![Create account](docs/screenshots/02-register.png) |
+
+| Dashboard | Charts and recent expenses |
+|---|---|
+| ![Dashboard](docs/screenshots/03-dashboard.png) | ![Charts](docs/screenshots/04-dashboard-charts.png) |
+
+| Add an expense | Expenses list |
+|---|---|
+| ![Add expense](docs/screenshots/05-add-expense.png) | ![Expenses](docs/screenshots/06-expenses.png) |
+
+| Plan a trip | Trips |
+|---|---|
+| ![New trip](docs/screenshots/07-new-trip.png) | ![Trips](docs/screenshots/08-trips.png) |
+
+**Admin dashboard**
+
+![Admin dashboard](docs/screenshots/09-admin-dashboard.png)
+
+## Future work
+
+Possible next steps: CSRF protection, password reset and email verification, pagination/export, database migrations, audit trail and broader integration tests.
