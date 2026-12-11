@@ -166,3 +166,7 @@ The pipeline keeps checkout and Maven compile/test/package, publishes Surefire r
 ## Future work
 
 Possible next steps: CSRF protection, password reset and email verification, pagination/export, database migrations, audit trail and broader integration tests.
+
+---
+
+© 2026 Kantapalli Sobhana Aishwarya. All rights reserved. Shared for portfolio viewing only; copying, reuse or redistribution without written permission is not allowed. See [LICENSE](LICENSE).
